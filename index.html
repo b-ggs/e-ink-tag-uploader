@@ -1,0 +1,1074 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#211924">
+<title>E-ink tag uploader</title>
+<meta name="description" content="Frame, adjust and send any image to a Peibanxing 1.54&quot; 4-Color Anti-Lost Tracker over Web Bluetooth.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='8' fill='%23fff1a8' stroke='%231e1a2e' stroke-width='3'/%3E%3Crect x='9' y='9' width='6' height='6' fill='%231e1a2e'/%3E%3Crect x='17' y='9' width='6' height='6' fill='%23d93a2b'/%3E%3Crect x='9' y='17' width='6' height='6' fill='%23e8b800'/%3E%3Crect x='17' y='17' width='6' height='6' fill='%23fff' stroke='%231e1a2e' stroke-width='1.5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<style>
+  /* Catppuccin Pinkdrink (a pink-tinted Mocha; accents from Mocha).
+     Pastel accents are fills; text on them is crust. */
+  :root {
+    --crust: #1a1016; --mantle: #211924; --base: #352939;
+    --surface0: #44313b; --surface1: #5a4551; --surface2: #705867;
+    --overlay0: #866c7d; --overlay1: #9c7f92; --overlay2: #b293a8;
+    --subtext0: #c8a6be; --subtext1: #debad4; --text: #f4cde9;
+    --rosewater: #f5e0dc; --flamingo: #f2cdcd; --pink: #f5c2e7; --mauve: #cba6f7;
+    --red: #f38ba8; --maroon: #eba0ac; --peach: #fab387; --yellow: #f9e2af;
+    --green: #a6e3a1; --teal: #94e2d5; --sky: #89dceb; --blue: #89b4fa; --lavender: #b4befe;
+
+    /* roles */
+    --ink: var(--crust);
+    --butter: var(--yellow);
+    --bubblegum: var(--pink);
+    --mint: var(--green);
+    --background: var(--mantle);
+    --foreground: var(--text);
+    --card: var(--base);
+    --muted: var(--surface0);
+    --muted-foreground: var(--subtext0);
+    --border: var(--surface1);
+    --border-strong: var(--surface2);
+    --shadow-color: 10 5 8;
+    --ring: var(--mauve);
+    --primary: var(--pink);
+    --on-primary: var(--crust);
+    --sticker: var(--crust);
+    --positive-text: var(--green);
+    --negative-text: var(--red);
+    --dots: rgb(244 205 233 / 7%);
+    --blob-1: rgb(245 194 231 / 16%); --blob-2: rgb(203 166 247 / 14%);
+    --blob-3: rgb(148 226 213 / 9%); --blob-4: rgb(137 180 250 / 12%);
+    --stage: var(--crust);
+
+    --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+    --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+    --radius: 1.25rem;
+    --shadow-sm: 0 1px 2px 0 rgb(var(--shadow-color) / 30%), 0 1px 3px 0 rgb(var(--shadow-color) / 20%);
+    --shadow: 0 1px 2px 0 rgb(var(--shadow-color) / 30%), 0 10px 28px -8px rgb(var(--shadow-color) / 55%);
+    color-scheme: dark;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100dvh;
+    font: 15px/1.5 var(--font-sans);
+    color: var(--foreground);
+    background-color: var(--background);
+    background-image:
+      radial-gradient(circle at 8% 6%, var(--blob-1) 0, transparent 38%),
+      radial-gradient(circle at 94% 14%, var(--blob-2) 0, transparent 38%),
+      radial-gradient(circle at 14% 96%, var(--blob-3) 0, transparent 42%),
+      radial-gradient(circle at 88% 88%, var(--blob-4) 0, transparent 42%),
+      radial-gradient(circle, var(--dots) 1.5px, transparent 1.6px);
+    background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 22px 22px;
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+    padding: 20px 16px 56px;
+  }
+  ::selection { background: var(--butter); color: var(--ink); }
+  h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; margin: 0; }
+  :focus-visible { outline: 3px solid color-mix(in srgb, var(--ring) 60%, transparent); outline-offset: 2px; }
+
+  main { max-width: 1040px; margin: 0 auto; }
+
+  /* header */
+  header { display: flex; align-items: center; gap: 14px; margin: 4px 0 22px; }
+  .logo {
+    width: 52px; height: 52px; flex: none; border-radius: 16px; background: var(--butter);
+    border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--sticker);
+    display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 10px; rotate: -4deg;
+  }
+  .logo i { border-radius: 3px; }
+  .logo i:nth-child(1) { background: #1e1a2e; }
+  .logo i:nth-child(2) { background: #d93a2b; }
+  .logo i:nth-child(3) { background: #e8b800; }
+  .logo i:nth-child(4) { background: #fff; }
+  .title { flex: 1; min-width: 0; }
+  h1 { font-size: clamp(26px, 5vw, 36px); font-weight: 800; line-height: 1.05; }
+  .tagline { margin: 6px 0 0; color: var(--muted-foreground); }
+
+  .grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  @media (max-width: 800px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  .stack { display: grid; gap: 20px; }
+
+  .card { background: var(--card); border-radius: 1.5rem; box-shadow: var(--shadow); padding: 20px; }
+  .card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .card-head h2 { font-size: 20px; font-weight: 700; }
+
+  /* editor */
+  .stage {
+    position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 1.1rem; overflow: hidden;
+    background-color: var(--stage);
+    background-image: radial-gradient(circle, var(--dots) 1.5px, transparent 1.6px);
+    background-size: 18px 18px;
+    outline: none;
+  }
+  .stage:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 60%, transparent); }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  .stage.dragging canvas { cursor: grabbing; }
+  .stage.empty canvas { cursor: pointer; }
+  .stage.over { box-shadow: inset 0 0 0 3px var(--ring); }
+  .placeholder { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; pointer-events: none; padding: 24px; }
+  .placeholder .ph {
+    background: var(--base); border: 1px solid var(--surface1); border-radius: 1.25rem; padding: 20px 24px; box-shadow: var(--shadow);
+    display: grid; gap: 4px; justify-items: center; max-width: 280px;
+  }
+  .placeholder .ph b { font: 700 19px/1.2 var(--font-display); }
+  .placeholder .ph span { color: var(--muted-foreground); font-size: 14px; }
+  .stage:not(.empty) .placeholder { display: none; }
+  .hud {
+    position: absolute; left: 12px; bottom: 12px; font: 600 12px/1 var(--font-sans); font-variant-numeric: tabular-nums;
+    background: rgb(26 16 22 / 80%); color: var(--text); padding: 6px 10px; border-radius: 999px; pointer-events: none;
+    backdrop-filter: blur(4px);
+  }
+  .stage.empty .hud { display: none; }
+  .hint { font-size: 13px; color: var(--muted-foreground); margin: 12px 2px 0; }
+  .hint kbd {
+    font: 600 11px/1 var(--font-sans); background: var(--muted); border: 1px solid var(--border-strong);
+    border-bottom-width: 2px; border-radius: 6px; padding: 2px 5px; color: var(--foreground);
+  }
+
+  /* buttons */
+  button, select { font: inherit; color: inherit; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 40px; padding: 0 14px; border-radius: 14px; cursor: pointer; white-space: nowrap;
+    font: 600 14px/1 var(--font-display); letter-spacing: -0.01em;
+    background: color-mix(in oklab, var(--pink) 12%, var(--surface0)); color: var(--pink);
+    border: 1px solid color-mix(in oklab, var(--pink) 35%, var(--surface1));
+    box-shadow: var(--shadow-sm);
+    transition: scale .15s ease-out, box-shadow .15s, background-color .15s, border-color .15s;
+    -webkit-tap-highlight-color: transparent; user-select: none;
+  }
+  .btn:hover:not(:disabled) { background: color-mix(in oklab, var(--pink) 22%, var(--surface0)); border-color: var(--pink); }
+  .btn:active:not(:disabled) { scale: .97; box-shadow: none; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn[aria-pressed="true"] { background: var(--mauve); color: var(--crust); border-color: var(--mauve); }
+  .btn.pink { background: var(--pink); color: var(--crust); border-color: var(--pink); }
+  .btn.pink:hover:not(:disabled) { background: color-mix(in oklab, var(--pink) 85%, white); border-color: color-mix(in oklab, var(--pink) 85%, white); }
+  .btn.primary { background: var(--primary); color: var(--on-primary); border-color: transparent; }
+  .btn.sticker {
+    height: 54px; padding: 0 22px; border-radius: 18px; font-size: 17px; font-weight: 800;
+    background: var(--bubblegum); color: var(--ink); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--sticker);
+    transition: translate 80ms ease, box-shadow 80ms ease, filter .12s;
+  }
+  .btn.sticker:hover:not(:disabled) { background: var(--pink); filter: brightness(1.04) saturate(1.1); border-color: var(--ink); }
+  .btn.sticker:active:not(:disabled) { scale: 1; translate: 4px 4px; box-shadow: 0 0 0 var(--sticker); }
+  .btn.sticker:disabled { opacity: 1; background: var(--surface0); color: var(--overlay1); border-color: var(--surface1); box-shadow: 4px 4px 0 var(--surface0); }
+  .btn.wide { width: 100%; }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .toolbar .sep { width: 1px; background: var(--border); margin: 4px 2px; }
+
+  /* fields */
+  .field { display: grid; grid-template-columns: 92px minmax(0, 1fr) 52px; align-items: center; gap: 12px; margin-top: 14px; }
+  .field > label, .field > .label { color: var(--muted-foreground); font-size: 14px; font-weight: 500; }
+  .field output { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600; color: var(--muted-foreground); }
+  .field.wide { grid-template-columns: 92px minmax(0, 1fr); }
+  .field.stepper { grid-template-columns: 92px 36px minmax(0, 1fr) 36px 52px; gap: 8px; }
+  .btn.icon { width: 36px; height: 36px; padding: 0; border-radius: 11px; font-size: 18px; }
+  select {
+    height: 40px; border-radius: 12px; padding: 0 34px 0 12px; border: 1px solid var(--border); background: var(--card);
+    box-shadow: var(--shadow-sm); appearance: none; cursor: pointer; max-width: 100%;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23c8a6be' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center;
+  }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 24px; background: transparent; cursor: pointer; margin: 0; }
+  input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 999px; background: var(--muted); box-shadow: inset 0 0 0 1px var(--border); }
+  input[type=range]::-moz-range-track { height: 8px; border-radius: 999px; background: var(--muted); box-shadow: inset 0 0 0 1px var(--border); }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 22px; height: 22px; margin-top: -7px; border-radius: 50%;
+    background: var(--butter); border: 2.5px solid var(--ink); box-shadow: 2px 2px 0 var(--sticker);
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 17px; height: 17px; border-radius: 50%; background: var(--butter); border: 2.5px solid var(--ink); box-shadow: 2px 2px 0 var(--sticker);
+  }
+  input[type=range]:active::-webkit-slider-thumb { background: var(--bubblegum); }
+
+  .bgs { display: inline-flex; gap: 8px; }
+  .bgs button {
+    width: 32px; height: 32px; padding: 0; border-radius: 10px; border: 2px solid var(--ink); cursor: pointer;
+    box-shadow: 2px 2px 0 var(--sticker); transition: translate 80ms, box-shadow 80ms;
+  }
+  .bgs button[aria-pressed="true"] { translate: 2px 2px; box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--ring); }
+
+  .drop-btn { display: flex; gap: 10px; align-items: center; }
+  .drop-btn input { display: none; }
+
+  /* send */
+  .pill {
+    display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 999px;
+    background: var(--muted); color: var(--foreground); font-size: 13px; font-weight: 600;
+  }
+  .pill.on { background: color-mix(in oklab, var(--green) 18%, var(--card)); color: var(--green); }
+  .pill.busy { background: color-mix(in oklab, var(--yellow) 18%, var(--card)); color: var(--yellow); }
+  .pill.err { background: color-mix(in oklab, var(--red) 18%, var(--card)); color: var(--red); }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--overlay0); flex: none; }
+  .pill.on .dot { background: var(--green); box-shadow: 0 0 0 3px color-mix(in oklab, var(--green) 30%, transparent), 0 0 8px var(--green); }
+  .pill.busy .dot { background: var(--yellow); animation: pulse 1s ease-in-out infinite; }
+  .pill.err .dot { background: var(--red); }
+  .send-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; }
+  .send-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  progress { -webkit-appearance: none; appearance: none; width: 100%; height: 10px; border: 0; border-radius: 999px; overflow: hidden; background: var(--muted); margin-top: 14px; }
+  progress::-webkit-progress-bar { background: var(--muted); border-radius: 999px; }
+  progress::-webkit-progress-value { background: var(--mint); border-radius: 999px;  }
+  progress::-moz-progress-bar { background: var(--mint); border-radius: 999px; }
+  details { margin-top: 14px; }
+  details summary {
+    cursor: pointer; font: 600 14px/1 var(--font-display); color: var(--muted-foreground); list-style: none;
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 0;
+  }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::before { content: "›"; display: inline-block; transition: rotate .15s; font-size: 18px; line-height: 0; }
+  details[open] summary::before { rotate: 90deg; }
+  pre#log {
+    background: var(--muted); border-radius: 14px; padding: 12px; margin: 10px 0 0;
+    font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; height: 150px; overflow: auto;
+    white-space: pre-wrap; word-break: break-all; color: var(--muted-foreground);
+  }
+  .err { color: var(--negative-text); font-weight: 600; }
+  .ok { color: var(--positive-text); font-weight: 600; }
+  .note { font-size: 13px; color: var(--muted-foreground); margin: 12px 0 0; }
+  .callout {
+    margin-top: 14px; padding: 10px 12px; border-radius: 14px; font-size: 13.5px; color: var(--ink);
+    background: color-mix(in oklab, var(--yellow) 14%, var(--card)); color: var(--subtext1); border: 1px solid color-mix(in oklab, var(--yellow) 30%, var(--card));
+  }
+  footer { text-align: center; color: var(--muted-foreground); font-size: 13px; margin-top: 28px; }
+  footer a { color: var(--pink); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  }
+  @media (max-width: 480px) {
+    .toolbar .sep { display: none; }
+    .field { grid-template-columns: 78px minmax(0, 1fr) 46px; gap: 10px; }
+    .field.wide { grid-template-columns: 78px minmax(0, 1fr); }
+    .field.stepper { grid-template-columns: 64px 34px minmax(0, 1fr) 34px 44px; gap: 6px; }
+    .btn.icon { width: 34px; height: 34px; }
+    .card { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="title">
+      <h1>E-ink tag uploader</h1>
+      <p class="tagline">Send images to a Peibanxing 1.54" 4-Color Anti-Lost Tracker over Bluetooth.</p>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <div class="card-head"><h2>Frame</h2></div>
+      <div class="stage empty" id="stage" tabindex="0" aria-label="Image editor. Drag to move, scroll to zoom.">
+        <canvas id="editor"></canvas>
+        <div class="placeholder"><div class="ph"><b>Choose an image</b><span>Click here, drop a file, or paste</span></div></div>
+        <div class="hud" id="hud"></div>
+      </div>
+      <p class="hint">
+        Drag to move. Scroll or pinch to zoom. <kbd>Shift</kbd>+scroll or twist with two fingers to rotate. Double-click to reset.
+        <kbd>←↑→↓</kbd> <kbd>+</kbd> <kbd>−</kbd> <kbd>[</kbd> <kbd>]</kbd> <kbd>0</kbd>
+      </p>
+      <div class="toolbar">
+        <button class="btn" id="fill" title="Fill the screen (crop)">Fill</button>
+        <button class="btn" id="fitb" title="Fit the whole image">Fit</button>
+        <span class="sep" aria-hidden="true"></span>
+        <button class="btn" id="rotL" title="Rotate 90° left" aria-label="Rotate 90° left">↺</button>
+        <button class="btn" id="rotR" title="Rotate 90° right" aria-label="Rotate 90° right">↻</button>
+        <button class="btn" id="flipH" aria-pressed="false" title="Mirror horizontally" aria-label="Mirror horizontally">⇋</button>
+        <button class="btn" id="flipV" aria-pressed="false" title="Mirror vertically" aria-label="Mirror vertically">⇅</button>
+        <span class="sep" aria-hidden="true"></span>
+        <button class="btn" id="reset" title="Reset framing">Reset</button>
+        <button class="btn" id="compare" title="Show the image before it is reduced to the tag's four colors">Show original</button>
+        <button class="btn" id="grid" title="Show a 3×3 alignment grid">Show grid</button>
+      </div>
+      <div class="field stepper"><label for="zoom">Zoom</label><button class="btn icon" data-step="zoom" data-dir="-1" title="Zoom out 1%" aria-label="Zoom out 1%">−</button><input type="range" id="zoom" min="-300" max="300" value="0"><button class="btn icon" data-step="zoom" data-dir="1" title="Zoom in 1%" aria-label="Zoom in 1%">+</button><output id="zoomOut">100%</output></div>
+      <div class="field stepper"><label for="angle">Rotation</label><button class="btn icon" data-step="angle" data-dir="-1" title="Rotate 0.1° left" aria-label="Rotate 0.1° left">−</button><input type="range" id="angle" min="-180" max="180" step="0.1" value="0"><button class="btn icon" data-step="angle" data-dir="1" title="Rotate 0.1° right" aria-label="Rotate 0.1° right">+</button><output id="angleOut">0°</output></div>
+      <p class="hint">Hold − or + to keep adjusting; hold Shift for bigger steps (10% or 1°).</p>
+      <div class="field wide"><span class="label">Background</span><div class="bgs" id="bgs"></div></div>
+    </section>
+
+    <div class="stack">
+      <section class="card">
+        <div class="card-head"><h2>Image</h2></div>
+        <div class="drop-btn">
+          <input type="file" id="file" accept="image/*">
+          <button class="btn pink" type="button" id="choose">Choose image</button>
+        </div>
+        <div class="field wide">
+          <label for="dither">Dithering</label>
+          <select id="dither">
+            <option value="fs">Floyd–Steinberg</option>
+            <option value="atkinson">Atkinson</option>
+            <option value="none">None (nearest)</option>
+          </select>
+        </div>
+        <div class="field"><label for="bright">Brightness</label><input type="range" id="bright" min="-60" max="60" value="0"><output for="bright">0</output></div>
+        <div class="field"><label for="contrast">Contrast</label><input type="range" id="contrast" min="-60" max="60" value="0"><output for="contrast">0</output></div>
+        <div class="field"><label for="sat">Saturation</label><input type="range" id="sat" min="-100" max="100" value="0"><output for="sat">0</output></div>
+        <div class="toolbar"><button class="btn" id="resetAdj">Reset adjustments</button></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>Send</h2></div>
+        <div class="send-meta">
+          <span class="pill" id="pill"><span class="dot" id="dot"></span><span id="status">Not connected</span></span>
+          <button class="btn pink" id="connect">Connect</button>
+        </div>
+        <button class="btn sticker wide" id="send" disabled>Send to tag</button>
+        <progress id="progress" value="0" max="1" hidden></progress>
+        <p class="callout" id="support"></p>
+        <details>
+          <summary>Advanced</summary>
+          <div class="field wide">
+            <label for="chunk">Packet size</label>
+            <select id="chunk">
+              <option>20</option><option selected>115</option><option>180</option><option>240</option>
+            </select>
+          </div>
+          <div class="field wide">
+            <label for="delay">Delay</label>
+            <select id="delay">
+              <option value="0">0 ms</option><option value="5">5 ms</option><option value="10" selected>10 ms</option><option value="20">20 ms</option>
+            </select>
+          </div>
+          <p class="note">Lower the packet size or raise the delay if uploads fail partway.</p>
+          <pre id="log"></pre>
+        </details>
+      </section>
+    </div>
+  </div>
+
+  <footer>Requires Chrome or Edge on desktop or Android. <a href="https://github.com/b-ggs/e-ink-tag-uploader">Source</a></footer>
+</main>
+
+<script id="core">
+// ---- XTE protocol (Peibanxing / ZHIMI MS01, 200x200 BWRY) ----
+const XT = {
+  SERVICE: "00002760-08c2-11e1-9073-0e8ac72e1001",
+  WRITE:   "00002760-08c2-11e1-9073-0e8ac72e0001",
+  NOTIFY:  "00002760-08c2-11e1-9073-0e8ac72e0002",
+  W: 200, H: 200,
+  PAGE_PAYLOAD: 1211,
+  // device color codes: 0 black, 1 white, 2 yellow, 3 red
+  sum(bytes, from = 0) { let s = 0; for (let i = from; i < bytes.length; i++) s += bytes[i]; return s; },
+  u32(n) { return [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]; },
+  command(cmd, params = []) {
+    const len = params.length + 7;
+    const ck = (cmd + params.reduce((a, b) => a + b, 0)) & 255;
+    return new Uint8Array([0x58, 0x54, 0x45, 0x01, len, ck, cmd & 255, ...params.map(p => p & 255)]);
+  },
+  // 2 bits per pixel, row-major, MSB first
+  pack2bpp(codes, w = 200, h = 200) {
+    const bpr = Math.ceil(w / 4);
+    const out = new Uint8Array(bpr * h);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++)
+        out[y * bpr + (x >> 2)] |= (codes[y * w + x] & 3) << (6 - (x % 4) * 2);
+    return out;
+  },
+  rleHalf(b, half) {
+    const start = half === 0 ? 0 : b.length >> 1, end = half === 0 ? b.length >> 1 : b.length;
+    const out = [];
+    let i = start;
+    while (i < end) {
+      const v = b[i]; let j = i + 1;
+      while (j < end && b[j] === v) j++;
+      let n = j - i;
+      while (n > 255) { out.push(255, v); n -= 255; }
+      if (n > 0) out.push(n, v);
+      i = j;
+    }
+    return out;
+  },
+  buildXtek(raw, w, h, allowCompress = true) {
+    let data = raw, compress = 0;
+    if (allowCompress) {
+      const a = XT.rleHalf(raw, 0), b = XT.rleHalf(raw, 1);
+      if (a.length + b.length <= raw.length) { data = Uint8Array.from([...a, ...b]); compress = 1; }
+    }
+    const hdr = [..."XTEK"].map(c => c.charCodeAt(0));
+    const out = new Uint8Array(17 + 21 + data.length);
+    out.set(hdr, 0);
+    out[12] = 1;                                   // one image
+    out.set(XT.u32(17), 13);                       // offset of image header
+    // image header: 8 zero bytes, u32 w, u32 h, compress flag, u32 data length
+    out.set(XT.u32(w), 17 + 8);
+    out.set(XT.u32(h), 17 + 12);
+    out[17 + 16] = compress;
+    out.set(XT.u32(data.length), 17 + 17);
+    out.set(data, 38);
+    out.set(XT.u32(out.length), 8);
+    out.set(XT.u32(XT.sum(out, 12) >>> 0), 4);
+    return out;
+  },
+  pages(xtek) {
+    const total = Math.ceil(xtek.length / XT.PAGE_PAYLOAD);
+    if (total > 255) throw new Error("image too large");
+    const pages = [];
+    for (let i = 0; i < total; i++) {
+      const chunk = xtek.subarray(i * XT.PAGE_PAYLOAD, Math.min(xtek.length, (i + 1) * XT.PAGE_PAYLOAD));
+      const len = chunk.length + 9;
+      const p = new Uint8Array(len);
+      p.set([0x58, 0x54, 0x45, 0x02, (len >>> 8) & 255, len & 255, 0, total, i]);
+      p.set(chunk, 9);
+      p[6] = XT.sum(p, 7) & 255;
+      pages.push(p);
+    }
+    return pages;
+  },
+  // parse a notification: returns {cmd, status, bytes} or null
+  parseReply(v) {
+    if (v.length < 7 || v[0] !== 0x58 || v[1] !== 0x54 || v[2] !== 0x45 || v[3] !== 0x04) return null;
+    return { cmd: v[6], status: v.length > 7 ? v[7] : -1, bytes: v };
+  },
+};
+if (typeof module !== "undefined") module.exports = XT;
+</script>
+
+<script>
+// ---- palette ----
+const PALETTE = [ // device code, on-screen preview color, color used for matching
+  { code: 0, name: "Black",  show: [24, 24, 24],    match: [22, 22, 22] },
+  { code: 1, name: "White",  show: [240, 239, 232], match: [242, 242, 236] },
+  { code: 2, name: "Yellow", show: [232, 196, 22],  match: [232, 200, 20] },
+  { code: 3, name: "Red",    show: [178, 34, 30],   match: [180, 32, 30] },
+];
+const W = XT.W, H = XT.H;
+const $ = id => document.getElementById(id);
+const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+
+// ---- state ----
+// Transform in tag-pixel space: image center (cx, cy), scale s (tag px per image px), angle a (rad), flips.
+const state = { img: null, codes: null, bg: 1, t: { cx: W / 2, cy: H / 2, s: 1, a: 0, fx: 1, fy: 1 }, comparing: false };
+
+// offscreen canvases: 200x200 framed source, and 200x200 dithered result
+const src = Object.assign(document.createElement("canvas"), { width: W, height: H });
+const sctx = src.getContext("2d", { willReadFrequently: true });
+const dith = Object.assign(document.createElement("canvas"), { width: W, height: H });
+const dctx = dith.getContext("2d");
+
+const stage = $("stage"), ed = $("editor"), ectx = ed.getContext("2d");
+
+// ---- framing math ----
+function bbox(a) {
+  const im = state.img, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+  return [im.width * c + im.height * s, im.width * s + im.height * c];
+}
+function fitScale(mode, a = state.t.a) {
+  const [bw, bh] = bbox(a);
+  return mode === "cover" ? Math.max(W / bw, H / bh) : Math.min(W / bw, H / bh);
+}
+function frame(mode) {
+  if (!state.img) return;
+  state.t.s = fitScale(mode); state.t.cx = W / 2; state.t.cy = H / 2;
+  changed();
+}
+function resetFrame() {
+  if (!state.img) return;
+  Object.assign(state.t, { a: 0, fx: 1, fy: 1 });
+  $("flipH").setAttribute("aria-pressed", false); $("flipV").setAttribute("aria-pressed", false);
+  frame("cover");
+}
+function clampScale(k) {
+  const base = fitScale("cover");
+  const min = base / 8, max = base * 8;
+  const ns = Math.min(max, Math.max(min, state.t.s * k));
+  return ns / state.t.s;
+}
+function zoomAt(px, py, k) {
+  if (!state.img) return;
+  k = clampScale(k);
+  const t = state.t;
+  t.cx = px + (t.cx - px) * k; t.cy = py + (t.cy - py) * k; t.s *= k;
+  changed();
+}
+function rotateAt(px, py, th) {
+  if (!state.img) return;
+  const t = state.t, c = Math.cos(th), s = Math.sin(th), dx = t.cx - px, dy = t.cy - py;
+  t.cx = px + dx * c - dy * s; t.cy = py + dx * s + dy * c; t.a += th;
+  changed();
+}
+function pan(dx, dy) { if (!state.img) return; state.t.cx += dx; state.t.cy += dy; changed(); }
+function normAngle(a) { a = ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; return a; }
+function snapAngle() {
+  const deg = state.t.a * 180 / Math.PI, near = Math.round(deg / 90) * 90;
+  if (Math.abs(deg - near) < 2 && deg !== near) rotateAt(W / 2, H / 2, (near - deg) * Math.PI / 180);
+}
+
+// ---- rendering ----
+function drawImageTransformed(ctx) {
+  const t = state.t, im = state.img;
+  ctx.save();
+  ctx.translate(t.cx, t.cy);
+  ctx.rotate(t.a);
+  ctx.scale(t.s * t.fx, t.s * t.fy);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(im, -im.width / 2, -im.height / 2);
+  ctx.restore();
+}
+
+function adjust(d) {
+  const b = +$("bright").value * 2.55, c = +$("contrast").value * 2.55, s = 1 + +$("sat").value / 100;
+  if (!b && !c && s === 1) return;
+  const cf = (259 * (c + 255)) / (255 * (259 - c));
+  for (let i = 0; i < d.length; i += 4) {
+    let r = d[i], g = d[i + 1], bl = d[i + 2];
+    const l = 0.299 * r + 0.587 * g + 0.114 * bl;
+    r = l + (r - l) * s; g = l + (g - l) * s; bl = l + (bl - l) * s;
+    d[i] = cf * (r - 128) + 128 + b; d[i + 1] = cf * (g - 128) + 128 + b; d[i + 2] = cf * (bl - 128) + 128 + b;
+  }
+}
+
+function nearest(r, g, b) {
+  let best = 0, bd = Infinity;
+  for (let k = 0; k < PALETTE.length; k++) {
+    const [pr, pg, pb] = PALETTE[k].match;
+    const dr = r - pr, dg = g - pg, db = b - pb, rm = (r + pr) / 2; // "redmean" weighting
+    const dist = (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db;
+    if (dist < bd) { bd = dist; best = k; }
+  }
+  return best;
+}
+const KERNELS = {
+  fs: { div: 16, k: [[1, 0, 7], [-1, 1, 3], [0, 1, 5], [1, 1, 1]] },
+  atkinson: { div: 8, k: [[1, 0, 1], [2, 0, 1], [-1, 1, 1], [0, 1, 1], [1, 1, 1], [0, 2, 1]] },
+};
+
+function renderTag() {
+  sctx.fillStyle = rgb(PALETTE[state.bg].match);
+  sctx.fillRect(0, 0, W, H);
+  if (state.img) drawImageTransformed(sctx);
+  const id = sctx.getImageData(0, 0, W, H), d = id.data;
+  adjust(d);
+  const buf = new Float32Array(W * H * 3);
+  for (let i = 0, j = 0; i < d.length; i += 4, j += 3) { buf[j] = d[i]; buf[j + 1] = d[i + 1]; buf[j + 2] = d[i + 2]; }
+  const kern = KERNELS[$("dither").value];
+  const codes = new Uint8Array(W * H), out = dctx.createImageData(W, H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const j = (y * W + x) * 3;
+    const r = Math.max(0, Math.min(255, buf[j])), g = Math.max(0, Math.min(255, buf[j + 1])), b = Math.max(0, Math.min(255, buf[j + 2]));
+    const p = PALETTE[nearest(r, g, b)];
+    codes[y * W + x] = p.code;
+    const o = (y * W + x) * 4;
+    out.data[o] = p.show[0]; out.data[o + 1] = p.show[1]; out.data[o + 2] = p.show[2]; out.data[o + 3] = 255;
+    if (kern) {
+      const er = r - p.match[0], eg = g - p.match[1], eb = b - p.match[2];
+      for (const [dx, dy, w] of kern.k) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || nx >= W || ny >= H) continue;
+        const n = (ny * W + nx) * 3, f = w / kern.div;
+        buf[n] += er * f; buf[n + 1] += eg * f; buf[n + 2] += eb * f;
+      }
+    }
+  }
+  dctx.putImageData(out, 0, 0);
+  // keep an adjusted (undithered) copy in src for "hold: original"
+  sctx.putImageData(id, 0, 0);
+  state.codes = state.img ? codes : null;
+}
+
+// editor geometry: the 200x200 screen sits centered with a margin showing the overflow
+const view = { css: 0, dpr: 1, margin: 0, crop: 0, f: 1 }; // f = canvas px per tag px
+function layout() {
+  const r = stage.getBoundingClientRect();
+  view.css = r.width; view.dpr = window.devicePixelRatio || 1;
+  ed.width = Math.round(r.width * view.dpr); ed.height = Math.round(r.height * view.dpr);
+  view.crop = ed.width * 0.72; view.margin = (ed.width - view.crop) / 2; view.f = view.crop / W;
+  drawEditor();
+}
+// CSS-filter version of adjust(), for drawing the full-resolution original
+function adjustFilter() {
+  const b = +$("bright").value, c = +$("contrast").value * 2.55, s = 1 + +$("sat").value / 100;
+  const cf = (259 * (c + 255)) / (255 * (259 - c));
+  return `saturate(${s}) contrast(${cf}) brightness(${1 + b / 100})`;
+}
+function drawEditor() {
+  const c = ectx, w = ed.width;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, w, w);
+  if (!state.img) return;
+  // overflow: the full image, dimmed
+  c.save();
+  c.translate(view.margin, view.margin); c.scale(view.f, view.f);
+  c.globalAlpha = 0.28;
+  drawImageTransformed(c);
+  c.restore();
+  if (state.comparing) {
+    // the original photo at full resolution, clipped to the screen, with the adjustments approximated
+    c.save();
+    c.beginPath(); c.rect(view.margin, view.margin, view.crop, view.crop); c.clip();
+    c.fillStyle = rgb(PALETTE[state.bg].match);
+    c.fillRect(view.margin, view.margin, view.crop, view.crop);
+    c.translate(view.margin, view.margin); c.scale(view.f, view.f);
+    c.filter = adjustFilter();
+    drawImageTransformed(c);
+    c.restore();
+  } else {
+    // the screen: the dithered result, pixel-exact
+    c.imageSmoothingEnabled = false;
+    c.drawImage(dith, view.margin, view.margin, view.crop, view.crop);
+  }
+  // 3x3 alignment grid (editor only, never sent)
+  if (state.grid) {
+    c.save();
+    c.lineWidth = Math.max(1, view.dpr);
+    for (const [color, off] of [["rgba(26,16,22,.55)", view.dpr], ["rgba(255,255,255,.85)", 0]]) {
+      c.strokeStyle = color;
+      c.beginPath();
+      for (let i = 1; i < 3; i++) {
+        const v = Math.round(view.margin + view.crop * i / 3) + 0.5 + off;
+        c.moveTo(v, view.margin); c.lineTo(v, view.margin + view.crop);
+        c.moveTo(view.margin, v); c.lineTo(view.margin + view.crop, v);
+      }
+      c.stroke();
+    }
+    c.restore();
+  }
+  // frame
+  c.lineWidth = Math.max(1, view.dpr);
+  c.strokeStyle = "rgba(255,255,255,.85)";
+  c.strokeRect(view.margin - 0.5, view.margin - 0.5, view.crop + 1, view.crop + 1);
+  c.strokeStyle = "rgba(0,0,0,.35)";
+  c.strokeRect(view.margin - 1.5 * view.dpr, view.margin - 1.5 * view.dpr, view.crop + 3 * view.dpr, view.crop + 3 * view.dpr);
+  // HUD
+  const zoom = state.t.s / fitScale("cover");
+  const deg = normAngle(state.t.a) * 180 / Math.PI;
+  $("hud").textContent = `${Math.round(zoom * 100)}%   ${deg.toFixed(1)}°`;
+}
+
+let raf = 0;
+function render() {
+  if (raf) return;
+  raf = requestAnimationFrame(() => {
+    raf = 0;
+    renderTag(); drawEditor(); syncSliders(); updateButtons();
+  });
+}
+function changed() { render(); }
+
+// ---- sliders ----
+let syncing = false;
+function syncSliders() {
+  if (!state.img) return;
+  syncing = true;
+  const z = state.t.s / fitScale("cover");
+  $("zoom").value = Math.round(Math.log2(z) * 100);
+  $("zoomOut").textContent = `${Math.round(z * 100)}%`;
+  const deg = normAngle(state.t.a) * 180 / Math.PI;
+  $("angle").value = deg.toFixed(1);
+  $("angleOut").textContent = `${deg.toFixed(1)}°`;
+  syncing = false;
+}
+$("zoom").addEventListener("input", e => {
+  if (syncing || !state.img) return;
+  const target = fitScale("cover") * Math.pow(2, +e.target.value / 100);
+  zoomAt(W / 2, H / 2, target / state.t.s);
+});
+$("angle").addEventListener("input", e => {
+  if (syncing || !state.img) return;
+  const target = +e.target.value * Math.PI / 180;
+  rotateAt(W / 2, H / 2, target - normAngle(state.t.a));
+});
+
+// ---- fine steppers (hold to repeat) ----
+function stepControl(kind, dir, big) {
+  if (!state.img) return;
+  if (kind === "zoom") {
+    const base = fitScale("cover"), pct = Math.round(state.t.s / base * 100);
+    const next = Math.max(1, pct + dir * (big ? 10 : 1));
+    zoomAt(W / 2, H / 2, (next / 100 * base) / state.t.s);
+  } else {
+    const deg = normAngle(state.t.a) * 180 / Math.PI;
+    const next = Math.round(deg * 10) / 10 + dir * (big ? 1 : 0.1);
+    rotateAt(W / 2, H / 2, next * Math.PI / 180 - normAngle(state.t.a));
+  }
+}
+for (const b of document.querySelectorAll("[data-step]")) {
+  let delay = 0, repeat = 0;
+  const stop = () => { clearTimeout(delay); clearInterval(repeat); };
+  b.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    const go = () => stepControl(b.dataset.step, +b.dataset.dir, e.shiftKey);
+    go();
+    delay = setTimeout(() => { repeat = setInterval(go, 60); }, 400);
+  });
+  for (const t of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(t, stop);
+  b.addEventListener("keydown", e => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); stepControl(b.dataset.step, +b.dataset.dir, e.shiftKey); }
+  });
+}
+$("grid").addEventListener("click", e => {
+  state.grid = !state.grid;
+  e.currentTarget.textContent = state.grid ? "Hide grid" : "Show grid";
+  drawEditor();
+});
+
+// ---- pointer gestures ----
+function toTag(e) {
+  const r = ed.getBoundingClientRect();
+  const x = (e.clientX - r.left) * (ed.width / r.width), y = (e.clientY - r.top) * (ed.height / r.height);
+  return [(x - view.margin) / view.f, (y - view.margin) / view.f];
+}
+const pts = new Map();
+let lastTap = { t: 0, x: 0, y: 0 };
+ed.addEventListener("pointerdown", e => {
+  if (!state.img) { $("file").click(); return; }
+  ed.setPointerCapture(e.pointerId);
+  pts.set(e.pointerId, toTag(e));
+  stage.classList.add("dragging");
+  stage.focus({ preventScroll: true });
+  // double-tap / double-click → reset
+  const now = performance.now();
+  if (pts.size === 1 && now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 24) {
+    resetFrame(); lastTap.t = 0;
+  } else lastTap = { t: now, x: e.clientX, y: e.clientY };
+});
+ed.addEventListener("pointermove", e => {
+  if (!pts.has(e.pointerId)) return;
+  const prev = new Map(pts);
+  pts.set(e.pointerId, toTag(e));
+  if (pts.size === 1) {
+    const [x0, y0] = prev.get(e.pointerId), [x1, y1] = pts.get(e.pointerId);
+    pan(x1 - x0, y1 - y0);
+  } else if (pts.size >= 2) {
+    const ids = [...pts.keys()].slice(0, 2);
+    if (!ids.includes(e.pointerId)) return;
+    const [a0, b0] = ids.map(i => prev.get(i)), [a1, b1] = ids.map(i => pts.get(i));
+    const m0 = [(a0[0] + b0[0]) / 2, (a0[1] + b0[1]) / 2], m1 = [(a1[0] + b1[0]) / 2, (a1[1] + b1[1]) / 2];
+    const d0 = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]), d1 = Math.hypot(b1[0] - a1[0], b1[1] - a1[1]);
+    const th = Math.atan2(b1[1] - a1[1], b1[0] - a1[0]) - Math.atan2(b0[1] - a0[1], b0[0] - a0[0]);
+    pan(m1[0] - m0[0], m1[1] - m0[1]);
+    if (d0 > 2) zoomAt(m1[0], m1[1], d1 / d0);
+    rotateAt(m1[0], m1[1], th);
+  }
+});
+function endPointer(e) {
+  if (!pts.delete(e.pointerId)) return;
+  if (pts.size === 0) { stage.classList.remove("dragging"); snapAngle(); }
+}
+ed.addEventListener("pointerup", endPointer);
+ed.addEventListener("pointercancel", endPointer);
+
+ed.addEventListener("wheel", e => {
+  if (!state.img) return;
+  e.preventDefault();
+  const [x, y] = toTag(e);
+  const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+  const dx = e.deltaMode === 1 ? e.deltaX * 16 : e.deltaX;
+  if (e.shiftKey || e.altKey) {
+    rotateAt(x, y, ((dy || dx) * 0.15) * Math.PI / 180);
+    clearTimeout(ed._snapT); ed._snapT = setTimeout(snapAngle, 250);
+  } else {
+    zoomAt(x, y, Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015)));
+  }
+}, { passive: false });
+
+// Safari trackpad rotate/pinch
+let gScale = 1, gRot = 0;
+ed.addEventListener("gesturestart", e => { e.preventDefault(); gScale = 1; gRot = 0; });
+ed.addEventListener("gesturechange", e => {
+  e.preventDefault();
+  zoomAt(W / 2, H / 2, e.scale / gScale); rotateAt(W / 2, H / 2, (e.rotation - gRot) * Math.PI / 180);
+  gScale = e.scale; gRot = e.rotation;
+});
+ed.addEventListener("gestureend", e => { e.preventDefault(); snapAngle(); });
+
+stage.addEventListener("keydown", e => {
+  if (!state.img) return;
+  const step = e.shiftKey ? 10 : 1, rot = (e.shiftKey ? 15 : 1) * Math.PI / 180;
+  const map = {
+    ArrowLeft: () => pan(-step, 0), ArrowRight: () => pan(step, 0),
+    ArrowUp: () => pan(0, -step), ArrowDown: () => pan(0, step),
+    "+": () => zoomAt(W / 2, H / 2, 1.1), "=": () => zoomAt(W / 2, H / 2, 1.1), "-": () => zoomAt(W / 2, H / 2, 1 / 1.1),
+    "[": () => rotateAt(W / 2, H / 2, -rot), "]": () => rotateAt(W / 2, H / 2, rot),
+    "{": () => rotateAt(W / 2, H / 2, -rot), "}": () => rotateAt(W / 2, H / 2, rot),
+    "0": resetFrame,
+  };
+  if (map[e.key]) { e.preventDefault(); map[e.key](); }
+});
+
+// ---- toolbar ----
+$("fill").addEventListener("click", () => frame("cover"));
+$("fitb").addEventListener("click", () => frame("contain"));
+$("rotL").addEventListener("click", () => rotateAt(W / 2, H / 2, -Math.PI / 2));
+$("rotR").addEventListener("click", () => rotateAt(W / 2, H / 2, Math.PI / 2));
+for (const [id, key] of [["flipH", "fx"], ["flipV", "fy"]]) {
+  $(id).addEventListener("click", e => {
+    state.t[key] *= -1;
+    e.currentTarget.setAttribute("aria-pressed", state.t[key] < 0);
+    changed();
+  });
+}
+$("reset").addEventListener("click", resetFrame);
+$("compare").addEventListener("click", e => {
+  state.comparing = !state.comparing;
+  e.currentTarget.textContent = state.comparing ? "Hide original" : "Show original";
+  drawEditor();
+});
+
+$("bgs").innerHTML = PALETTE.map((p, i) =>
+  `<button data-i="${i}" title="${p.name}" aria-label="${p.name} background" aria-pressed="${i === state.bg}" style="background:${rgb(p.show)}"></button>`).join("");
+$("bgs").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  state.bg = +b.dataset.i;
+  for (const x of $("bgs").children) x.setAttribute("aria-pressed", x === b);
+  changed();
+});
+
+// ---- adjustments ----
+for (const id of ["bright", "contrast", "sat"]) {
+  $(id).addEventListener("input", e => { e.target.nextElementSibling.value = e.target.value; changed(); });
+}
+$("dither").addEventListener("change", changed);
+$("resetAdj").addEventListener("click", () => {
+  for (const id of ["bright", "contrast", "sat"]) { $(id).value = 0; $(id).nextElementSibling.value = 0; }
+  changed();
+});
+
+// ---- loading images ----
+function loadFile(f) {
+  if (!f || !f.type.startsWith("image/")) return;
+  const url = URL.createObjectURL(f);
+  const im = new Image();
+  im.onload = () => {
+    state.img = im; stage.classList.remove("empty");
+    resetFrame();
+    log(`Loaded ${f.name || "image"} (${im.width}×${im.height})`);
+  };
+  im.onerror = () => log("Could not read that image", "err");
+  im.src = url;
+}
+$("choose").addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", e => { loadFile(e.target.files[0]); e.target.value = ""; });
+for (const t of ["dragenter", "dragover"]) stage.addEventListener(t, e => { e.preventDefault(); stage.classList.add("over"); });
+for (const t of ["dragleave", "drop"]) stage.addEventListener(t, e => { e.preventDefault(); stage.classList.remove("over"); });
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", e => { e.preventDefault(); loadFile(e.dataTransfer?.files[0]); });
+window.addEventListener("paste", e => {
+  const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith("image/"));
+  if (item) loadFile(item.getAsFile());
+});
+
+new ResizeObserver(layout).observe(stage);
+
+// ---- log ----
+function log(msg, cls) {
+  const el = $("log"), line = document.createElement("div");
+  if (cls) line.className = cls;
+  line.textContent = `${new Date().toLocaleTimeString()}  ${msg}`;
+  el.appendChild(line); el.scrollTop = el.scrollHeight;
+}
+const hex = b => [...b].map(x => x.toString(16).padStart(2, "0")).join("");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// ---- Bluetooth ----
+const ble = { device: null, write: null, notify: null, waiters: [], phase: "idle", pct: 0, sentAt: null, error: "", flash: 0 };
+const DEFAULT_HINT = "Wake the tag and close the InkCute app before connecting.";
+
+// phase: idle | connecting | connected | sending | sent | error
+function setPhase(phase, extra = {}) {
+  Object.assign(ble, { phase }, extra);
+  renderStatus();
+}
+function renderStatus() {
+  const pill = $("pill"), send = $("send"), call = $("support");
+  const name = ble.device?.name || "tag";
+  const connected = !!ble.write;
+  const busy = ble.phase === "connecting" || ble.phase === "sending";
+  const map = {
+    idle: ["", connected ? `Connected to ${name}` : (ble.device ? `${name} (disconnected)` : "Not connected")],
+    connecting: ["busy", "Connecting…"],
+    connected: ["on", `Connected to ${name}`],
+    sending: ["busy", `Sending ${ble.pct}%`],
+    sent: ["on", `Sent at ${ble.sentAt?.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`],
+    error: ["err", "Send failed"],
+  };
+  const [cls, text] = map[ble.phase];
+  pill.className = `pill ${cls}`;
+  $("dot").classList.toggle("on", cls === "on");
+  $("status").textContent = text;
+
+  $("connect").textContent = connected ? "Disconnect" : "Connect";
+  $("connect").disabled = busy || !navigator.bluetooth;
+
+  send.disabled = !state.codes || !(ble.write || ble.device) || busy;
+  send.classList.toggle("success", ble.flash > Date.now());
+  send.textContent = ble.phase === "sending" ? `Sending… ${ble.pct}%`
+    : ble.phase === "connecting" ? "Connecting…"
+    : ble.flash > Date.now() ? "Sent"
+    : "Send to tag";
+
+  call.className = "callout" + (ble.phase === "sent" ? " ok" : ble.phase === "error" ? " err" : "");
+  call.textContent = !navigator.bluetooth
+    ? "This browser doesn't support Web Bluetooth. Use Chrome or Edge on macOS, Windows, Linux or Android."
+    : ble.phase === "sent" ? "Image sent. The tag redraws in a few seconds. Press Send to tag again to send another; the page reconnects on its own."
+    : ble.phase === "error" ? `${ble.error} If the tag went to sleep, wake it and try again.`
+    : DEFAULT_HINT;
+}
+// kept for the image code, which calls it after every render
+function updateButtons() { renderStatus(); }
+
+function onNotify(e) {
+  const v = new Uint8Array(e.target.value.buffer.slice(0));
+  const r = XT.parseReply(v);
+  log(`← ${hex(v)}`);
+  if (!r) return;
+  const i = ble.waiters.findIndex(w => w.cmd === r.cmd);
+  if (i >= 0) { const [w] = ble.waiters.splice(i, 1); clearTimeout(w.t); w.resolve(r); }
+}
+
+function waitReply(cmd, ms = 8000) {
+  return new Promise((resolve, reject) => {
+    const w = { cmd, resolve };
+    w.t = setTimeout(() => { ble.waiters.splice(ble.waiters.indexOf(w), 1); reject(new Error(`No reply to command 0x${cmd.toString(16)}.`)); }, ms);
+    ble.waiters.push(w);
+  });
+}
+
+async function writeRaw(bytes) {
+  if (ble.write.writeValueWithoutResponse) await ble.write.writeValueWithoutResponse(bytes);
+  else await ble.write.writeValue(bytes);
+}
+
+async function sendCommand(cmd, params, ms) {
+  const pkt = XT.command(cmd, params);
+  const p = waitReply(cmd, ms);
+  log(`→ ${hex(pkt)}`);
+  await writeRaw(pkt);
+  return p;
+}
+
+function onDisconnected() {
+  ble.write = ble.notify = null;
+  log("Disconnected");
+  // keep "sent" and "error" on screen; anything else drops back to idle
+  if (ble.phase === "connected" || ble.phase === "connecting") setPhase("idle");
+  else renderStatus();
+}
+
+async function openGatt(device) {
+  log(`Connecting to ${device.name || device.id}…`);
+  const server = await device.gatt.connect();
+  const svc = await server.getPrimaryService(XT.SERVICE);
+  ble.write = await svc.getCharacteristic(XT.WRITE);
+  ble.notify = await svc.getCharacteristic(XT.NOTIFY);
+  ble.notify.addEventListener("characteristicvaluechanged", onNotify);
+  await ble.notify.startNotifications();
+  log("Ready", "ok");
+}
+
+async function connect() {
+  if (ble.device?.gatt?.connected) { ble.device.gatt.disconnect(); setPhase("idle"); return; }
+  let device;
+  try {
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: "MS01" }, { manufacturerData: [{ companyIdentifier: 0x5258 }] }],
+      optionalServices: [XT.SERVICE],
+    });
+  } catch (e) {
+    if (e.name !== "NotFoundError") log(`Connect failed: ${e.message}`, "err");
+    return;
+  }
+  if (ble.device !== device) {
+    ble.device?.removeEventListener("gattserverdisconnected", onDisconnected);
+    device.addEventListener("gattserverdisconnected", onDisconnected);
+    ble.device = device;
+  }
+  setPhase("connecting");
+  try {
+    await openGatt(device);
+    setPhase("connected");
+  } catch (e) {
+    ble.write = ble.notify = null;
+    log(`Connect failed: ${e.message}`, "err");
+    setPhase("error", { error: "Couldn't connect to the tag." });
+  }
+}
+
+async function sendPages(pages, chunk, delay, prog) {
+  for (const p of pages) {
+    for (let o = 0; o < p.length; o += chunk) {
+      await writeRaw(p.subarray(o, Math.min(p.length, o + chunk)));
+      prog.value += Math.min(chunk, p.length - o);
+      const pct = Math.min(99, Math.floor(prog.value / prog.max * 100));
+      if (pct !== ble.pct) { ble.pct = pct; renderStatus(); }
+      if (delay) await sleep(delay);
+    }
+  }
+}
+
+async function upload() {
+  if (!state.codes || !(ble.write || ble.device)) return;
+  const prog = $("progress");
+  try {
+    if (!ble.write) {
+      setPhase("connecting");
+      try { await openGatt(ble.device); }
+      catch (e) { throw new Error("Couldn't reconnect to the tag."); }
+    }
+    setPhase("sending", { pct: 0 });
+    const raw = XT.pack2bpp(state.codes, XT.W, XT.H);
+    const xtek = XT.buildXtek(raw, XT.W, XT.H, true);
+    const pages = XT.pages(xtek);
+    const chunk = +$("chunk").value, delay = +$("delay").value;
+    log(`Image: ${raw.length} B → ${xtek.length} B${xtek[33] ? " (compressed)" : ""}, ${pages.length} page(s)`);
+
+    const r1 = await sendCommand(1, XT.u32(xtek.length));
+    if (r1.status !== 0xff) throw new Error(`The tag refused the upload (status 0x${r1.status.toString(16)}).`);
+
+    prog.hidden = false; prog.max = pages.reduce((a, p) => a + p.length, 0); prog.value = 0;
+    let todo = pages;
+    for (let attempt = 0; attempt <= 2; attempt++) {
+      await sleep(250);  // the official app pauses ~250 ms between steps
+      await sendPages(todo, chunk, delay, prog);
+      await sleep(250);
+      const r4 = await sendCommand(4, [0], 15000);
+      if (r4.status === 0xff) {
+        // The tag redraws only after the phone disconnects (the official app drops the link ~4 s after this reply).
+        log("Upload accepted. Disconnecting so the tag redraws.", "ok");
+        prog.value = prog.max;
+        setPhase("sent", { sentAt: new Date(), flash: Date.now() + 3000 });
+        setTimeout(renderStatus, 3100);
+        await sleep(1000);
+        ble.device?.gatt?.disconnect();
+        return;
+      }
+      if (r4.status === 0x68) {
+        // bitmap of received pages, MSB first; 0 = missing
+        const missing = [];
+        for (let i = 0; i < pages.length; i++) if (!((r4.bytes[8 + (i >> 3)] >> (7 - (i & 7))) & 1)) missing.push(i);
+        if (!missing.length) throw new Error("The tag reported missing pages but listed none.");
+        log(`Tag missed page(s) ${missing.map(i => i + 1).join(", ")}; resending`);
+        todo = missing.map(i => pages[i]);
+        prog.max += todo.reduce((a, p) => a + p.length, 0);
+        continue;
+      }
+      throw new Error(`The tag reported a failure (status 0x${r4.status.toString(16)}).`);
+    }
+    throw new Error("Pages were still missing after 2 retries. Try a smaller packet size or a longer delay under Advanced.");
+  } catch (e) {
+    log(`Upload failed: ${e.message}`, "err");
+    setPhase("error", { error: e.message });
+  } finally {
+    setTimeout(() => { prog.hidden = true; }, 1500);
+  }
+}
+
+$("connect").addEventListener("click", connect);
+$("send").addEventListener("click", upload);
+renderStatus();
+render();
+</script>
+</body>
+</html>
