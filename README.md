@@ -5,7 +5,7 @@ A single-page web app for framing an image and sending it to a 4-color e-ink tag
 | Tag | Bluetooth name | Screen | Official app |
 | --- | --- | --- | --- |
 | Peibanxing 1.54" 4-Color Anti-Lost Tracker (also sold as "ZHIMI \| Color E-ink Card Smart Tracker Find My Compatible Keychain") | `MS01` | 200×200 | InkCute |
-| World Tag 4-Color E-Ink Tracker | `WORLD TAG` | 88×184 | Eikon |
+| World Tag 4-Color E-Ink Tracker (also sold as "Smart Tracker Tag Eikon E Ink Screen for IOS Device Find My Tag Key Finder Wallet/Bag Tracker Bluetooth Finder") | `WORLD TAG` | 88×184 | Eikon |
 
 ## Use
 
