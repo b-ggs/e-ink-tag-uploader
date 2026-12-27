@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#211924">
 <title>E-ink tag uploader</title>
-<meta name="description" content="Frame, adjust and send any image to a Peibanxing 1.54&quot; 4-Color Anti-Lost Tracker over Web Bluetooth.">
+<meta name="description" content="Frame, adjust and send any image to a 4-color e-ink tag over Web Bluetooth.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='8' fill='%23fff1a8' stroke='%231e1a2e' stroke-width='3'/%3E%3Crect x='9' y='9' width='6' height='6' fill='%231e1a2e'/%3E%3Crect x='17' y='9' width='6' height='6' fill='%23d93a2b'/%3E%3Crect x='9' y='17' width='6' height='6' fill='%23e8b800'/%3E%3Crect x='17' y='17' width='6' height='6' fill='%23fff' stroke='%231e1a2e' stroke-width='1.5'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -55,6 +55,7 @@
   }
 
   *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body { margin: 0; }
   body {
     min-height: 100dvh;
@@ -93,6 +94,16 @@
   .title { flex: 1; min-width: 0; }
   h1 { font-size: clamp(26px, 5vw, 36px); font-weight: 800; line-height: 1.05; }
   .tagline { margin: 6px 0 0; color: var(--muted-foreground); }
+
+  /* tag picker */
+  .tags { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 14px; }
+  @media (max-width: 640px) { .tags { grid-template-columns: minmax(0, 1fr); } }
+  .tag-option { display: flex; align-items: center; gap: 20px; color: inherit; text-decoration: none; transition: background-color .15s; }
+  .tag-option:hover { background: color-mix(in oklab, var(--pink) 10%, var(--card)); }
+  .tag-option h3 { font-size: 19px; font-weight: 700; line-height: 1.2; }
+  .tag-option p { margin: 6px 0 0; font-size: 14px; color: var(--muted-foreground); }
+  .tag-option svg { flex: none; width: 104px; height: 144px; fill: none; stroke: var(--subtext1); stroke-width: 9; stroke-linejoin: round; stroke-linecap: round; }
+  .tag-option svg .screen { fill: #f0efe8; stroke: none; }
 
   .grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px; align-items: start; }
   @media (max-width: 800px) { .grid { grid-template-columns: minmax(0, 1fr); } }
@@ -138,7 +149,7 @@
   /* buttons */
   button, select { font: inherit; color: inherit; }
   .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none;
     height: 40px; padding: 0 14px; border-radius: 14px; cursor: pointer; white-space: nowrap;
     font: 600 14px/1 var(--font-display); letter-spacing: -0.01em;
     background: color-mix(in oklab, var(--pink) 12%, var(--surface0)); color: var(--pink);
@@ -263,10 +274,17 @@
     <div class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <div class="title">
       <h1>E-ink tag uploader</h1>
-      <p class="tagline">Send images to a Peibanxing 1.54" 4-Color Anti-Lost Tracker over Bluetooth.</p>
+      <p class="tagline" id="tagline"></p>
     </div>
+    <a class="btn" id="changeTag" href="#" hidden>Change tag</a>
   </header>
 
+  <section id="picker" hidden>
+    <h2>Which tag do you have?</h2>
+    <div class="tags" id="tags"></div>
+  </section>
+
+  <div id="uploader" hidden>
   <div class="grid">
     <section class="card">
       <div class="card-head"><h2>Frame</h2></div>
@@ -332,15 +350,11 @@
           <summary>Advanced</summary>
           <div class="field wide">
             <label for="chunk">Packet size</label>
-            <select id="chunk">
-              <option>20</option><option selected>115</option><option>180</option><option>240</option>
-            </select>
+            <select id="chunk"></select>
           </div>
           <div class="field wide">
             <label for="delay">Delay</label>
-            <select id="delay">
-              <option value="0">0 ms</option><option value="5">5 ms</option><option value="10" selected>10 ms</option><option value="20">20 ms</option>
-            </select>
+            <select id="delay"></select>
           </div>
           <p class="note">Lower the packet size or raise the delay if uploads fail partway.</p>
           <pre id="log"></pre>
@@ -348,34 +362,34 @@
       </section>
     </div>
   </div>
+  </div>
 
   <footer>Requires Chrome or Edge on desktop or Android. <a href="https://github.com/b-ggs/e-ink-tag-uploader">Source</a></footer>
 </main>
 
 <script id="core">
+// 2 bits per pixel, row-major, MSB first
+function pack2bpp(codes, w, h) {
+  const bpr = Math.ceil(w / 4);
+  const out = new Uint8Array(bpr * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      out[y * bpr + (x >> 2)] |= (codes[y * w + x] & 3) << (6 - (x % 4) * 2);
+  return out;
+}
+
 // ---- XTE protocol (Peibanxing / ZHIMI MS01, 200x200 BWRY) ----
 const XT = {
   SERVICE: "00002760-08c2-11e1-9073-0e8ac72e1001",
   WRITE:   "00002760-08c2-11e1-9073-0e8ac72e0001",
   NOTIFY:  "00002760-08c2-11e1-9073-0e8ac72e0002",
-  W: 200, H: 200,
   PAGE_PAYLOAD: 1211,
-  // device color codes: 0 black, 1 white, 2 yellow, 3 red
   sum(bytes, from = 0) { let s = 0; for (let i = from; i < bytes.length; i++) s += bytes[i]; return s; },
   u32(n) { return [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]; },
   command(cmd, params = []) {
     const len = params.length + 7;
     const ck = (cmd + params.reduce((a, b) => a + b, 0)) & 255;
     return new Uint8Array([0x58, 0x54, 0x45, 0x01, len, ck, cmd & 255, ...params.map(p => p & 255)]);
-  },
-  // 2 bits per pixel, row-major, MSB first
-  pack2bpp(codes, w = 200, h = 200) {
-    const bpr = Math.ceil(w / 4);
-    const out = new Uint8Array(bpr * h);
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++)
-        out[y * bpr + (x >> 2)] |= (codes[y * w + x] & 3) << (6 - (x % 4) * 2);
-    return out;
   },
   rleHalf(b, half) {
     const start = half === 0 ? 0 : b.length >> 1, end = half === 0 ? b.length >> 1 : b.length;
@@ -433,29 +447,111 @@ const XT = {
     return { cmd: v[6], status: v.length > 7 ? v[7] : -1, bytes: v };
   },
 };
-if (typeof module !== "undefined") module.exports = XT;
+
+// ---- World Tag protocol (88x184 BWRY) ----
+const WT = {
+  SERVICE: "0000fff0-0000-1000-8000-00805f9b34fb",
+  WRITE:   "0000fff3-0000-1000-8000-00805f9b34fb",
+  NOTIFY:  "0000fff4-0000-1000-8000-00805f9b34fb",
+  START: 0xa1, DATA: 0xa2, RESULT: 0xf1,
+  LAST: 0xffff, // index of the final data packet, and of packets that aren't numbered
+  // CRC-16/CCITT-FALSE
+  crc16(bytes) {
+    let crc = 0xffff;
+    for (const b of bytes) {
+      crc ^= b << 8;
+      for (let i = 0; i < 8; i++) crc = (crc & 0x8000 ? (crc << 1) ^ 0x1021 : crc << 1) & 0xffff;
+    }
+    return crc;
+  },
+  packet(cmd, index, payload) {
+    const p = new Uint8Array(payload.length + 10);
+    // Bytes 4 and 5 are random. An even byte 4 means the payload is XORed with byte 5, so keep it odd to send plain data.
+    const [flag, key] = crypto.getRandomValues(new Uint8Array(2));
+    p.set([0xbc, cmd, index >> 8, index & 255, flag | 1, key, payload.length]);
+    p.set(payload, 7);
+    const crc = WT.crc16(p.subarray(0, -3));
+    p.set([crc >> 8, crc & 255, 0xaa], p.length - 3);
+    return p;
+  },
+  start(length, chunk) { return WT.packet(WT.START, WT.LAST, [chunk, ...XT.u32(length)]); },
+  dataPackets(data, chunk) {
+    const packets = [];
+    for (let o = 0; o < data.length; o += chunk) {
+      const last = o + chunk >= data.length;
+      packets.push(WT.packet(WT.DATA, last ? WT.LAST : packets.length + 1, data.subarray(o, o + chunk)));
+    }
+    return packets;
+  },
+  parseReply(v) {
+    if (v.length < 11 || v[0] !== 0xcc) return null;
+    return { cmd: v[1], status: v[4] % 2 ? v[7] : v[7] ^ v[5], bytes: v };
+  },
+};
+if (typeof module !== "undefined") module.exports = { XT, WT, pack2bpp };
 </script>
 
 <script>
 // ---- palette ----
-const PALETTE = [ // device code, on-screen preview color, color used for matching
-  { code: 0, name: "Black",  show: [24, 24, 24],    match: [22, 22, 22] },
-  { code: 1, name: "White",  show: [240, 239, 232], match: [242, 242, 236] },
-  { code: 2, name: "Yellow", show: [232, 196, 22],  match: [232, 200, 20] },
-  { code: 3, name: "Red",    show: [178, 34, 30],   match: [180, 32, 30] },
+const PALETTE = [ // on-screen preview color, color used for matching
+  { name: "Black",  show: [24, 24, 24],    match: [22, 22, 22] },
+  { name: "White",  show: [240, 239, 232], match: [242, 242, 236] },
+  { name: "Yellow", show: [232, 196, 22],  match: [232, 200, 20] },
+  { name: "Red",    show: [178, 34, 30],   match: [180, 32, 30] },
 ];
-const W = XT.W, H = XT.H;
+
+// ---- supported tags ----
+const TAGS = {
+  "ms01": {
+    name: 'Peibanxing 1.54" 4-Color Anti-Lost Tracker',
+    drawing: `<svg viewBox="345 730 732 974" aria-hidden="true">
+      <path d="M455 742H970q22 0 34 18L1054 840q11 17 11 36V1632q0 60-60 60H417q-60 0-60-60V876q0-19 11-36L421 760q12-18 34-18Z"/>
+      <path d="M606 742l46 80q9 15 26 15h72q17 0 26-15l46-80M646 788h134"/>
+      <path d="M470 793h92q18 0 27 15l37 65q8 14-8 14H438q-16 0-8-14l24-65q5-15 16-15ZM843 793h92q14 0 21 15l42 65q8 14-8 14H810q-16 0-8-14l26-65q5-15 15-15Z"/>
+      <path d="M507 818a28 28 0 1 0 37 0M526 808v26M888 834v22M915 834v22"/>
+      <rect class="screen" x="448" y="960" width="524" height="515"/>
+      <rect x="432" y="1517" width="553" height="107" rx="22"/>
+    </svg>`,
+    bluetoothName: "MS01", app: "InkCute",
+    width: 200, height: 200,
+    colorCodes: [0, 1, 2, 3], // in PALETTE order
+    filters: [{ namePrefix: "MS01" }, { manufacturerData: [{ companyIdentifier: 0x5258 }] }],
+    protocol: XT, send: sendXte,
+    chunks: [20, 115, 180, 240], chunk: 115,
+    delays: [0, 5, 10, 20], delay: 10,
+  },
+  "world-tag": {
+    name: "World Tag 4-Color E-Ink Tracker",
+    drawing: `<svg viewBox="210 538 784 1134" aria-hidden="true">
+      <path d="M222 780C222 610 380 550 601 550S980 610 980 780V1430C980 1600 822 1660 601 1660S222 1600 222 1430Z"/>
+      <path d="M272 790C272 660 380 605 495 605 540 605 535 665 601 665S662 605 707 605C822 605 930 660 930 790V1420C930 1560 800 1612 601 1612S272 1560 272 1420Z"/>
+      <rect x="555" y="584" width="94" height="52" rx="26"/>
+      <rect x="418" y="852" width="372" height="634" rx="48"/>
+      <rect class="screen" x="468" y="905" width="272" height="536"/>
+      <path d="M980 1050v145" stroke-width="20"/>
+    </svg>`,
+    bluetoothName: "WORLD TAG", app: "Eikon",
+    width: 88, height: 184,
+    colorCodes: [3, 2, 1, 0],
+    upsideDown: true,
+    filters: [{ name: "WORLD TAG" }],
+    protocol: WT, send: sendWorldTag,
+    chunks: [10, 200], chunk: 200,
+    delays: [100, 200, 300, 500], delay: 300,
+  },
+};
+let tag = null, W = 0, H = 0; // the selected tag and its screen size
 const $ = id => document.getElementById(id);
 const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
 
 // ---- state ----
 // Transform in tag-pixel space: image center (cx, cy), scale s (tag px per image px), angle a (rad), flips.
-const state = { img: null, codes: null, bg: 1, t: { cx: W / 2, cy: H / 2, s: 1, a: 0, fx: 1, fy: 1 }, comparing: false };
+const state = { img: null, codes: null, bg: 1, t: { cx: 0, cy: 0, s: 1, a: 0, fx: 1, fy: 1 }, comparing: false };
 
-// offscreen canvases: 200x200 framed source, and 200x200 dithered result
-const src = Object.assign(document.createElement("canvas"), { width: W, height: H });
+// offscreen canvases at the tag's resolution: framed source, and dithered result
+const src = document.createElement("canvas");
 const sctx = src.getContext("2d", { willReadFrequently: true });
-const dith = Object.assign(document.createElement("canvas"), { width: W, height: H });
+const dith = document.createElement("canvas");
 const dctx = dith.getContext("2d");
 
 const stage = $("stage"), ed = $("editor"), ectx = ed.getContext("2d");
@@ -558,8 +654,8 @@ function renderTag() {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const j = (y * W + x) * 3;
     const r = Math.max(0, Math.min(255, buf[j])), g = Math.max(0, Math.min(255, buf[j + 1])), b = Math.max(0, Math.min(255, buf[j + 2]));
-    const p = PALETTE[nearest(r, g, b)];
-    codes[y * W + x] = p.code;
+    const color = nearest(r, g, b), p = PALETTE[color];
+    codes[y * W + x] = tag.colorCodes[color];
     const o = (y * W + x) * 4;
     out.data[o] = p.show[0]; out.data[o + 1] = p.show[1]; out.data[o + 2] = p.show[2]; out.data[o + 3] = 255;
     if (kern) {
@@ -578,13 +674,15 @@ function renderTag() {
   state.codes = state.img ? codes : null;
 }
 
-// editor geometry: the 200x200 screen sits centered with a margin showing the overflow
-const view = { css: 0, dpr: 1, margin: 0, crop: 0, f: 1 }; // f = canvas px per tag px
+// editor geometry: the tag's screen sits centered with a margin showing the overflow
+const view = { css: 0, dpr: 1, x: 0, y: 0, w: 0, h: 0, f: 1 }; // f = canvas px per tag px
 function layout() {
   const r = stage.getBoundingClientRect();
   view.css = r.width; view.dpr = window.devicePixelRatio || 1;
   ed.width = Math.round(r.width * view.dpr); ed.height = Math.round(r.height * view.dpr);
-  view.crop = ed.width * 0.72; view.margin = (ed.width - view.crop) / 2; view.f = view.crop / W;
+  view.f = Math.min(ed.width * 0.72 / W, ed.height * 0.86 / H);
+  view.w = W * view.f; view.h = H * view.f;
+  view.x = (ed.width - view.w) / 2; view.y = (ed.height - view.h) / 2;
   drawEditor();
 }
 // CSS-filter version of adjust(), for drawing the full-resolution original
@@ -600,24 +698,24 @@ function drawEditor() {
   if (!state.img) return;
   // overflow: the full image, dimmed
   c.save();
-  c.translate(view.margin, view.margin); c.scale(view.f, view.f);
+  c.translate(view.x, view.y); c.scale(view.f, view.f);
   c.globalAlpha = 0.28;
   drawImageTransformed(c);
   c.restore();
   if (state.comparing) {
     // the original photo at full resolution, clipped to the screen, with the adjustments approximated
     c.save();
-    c.beginPath(); c.rect(view.margin, view.margin, view.crop, view.crop); c.clip();
+    c.beginPath(); c.rect(view.x, view.y, view.w, view.h); c.clip();
     c.fillStyle = rgb(PALETTE[state.bg].match);
-    c.fillRect(view.margin, view.margin, view.crop, view.crop);
-    c.translate(view.margin, view.margin); c.scale(view.f, view.f);
+    c.fillRect(view.x, view.y, view.w, view.h);
+    c.translate(view.x, view.y); c.scale(view.f, view.f);
     c.filter = adjustFilter();
     drawImageTransformed(c);
     c.restore();
   } else {
     // the screen: the dithered result, pixel-exact
     c.imageSmoothingEnabled = false;
-    c.drawImage(dith, view.margin, view.margin, view.crop, view.crop);
+    c.drawImage(dith, view.x, view.y, view.w, view.h);
   }
   // 3x3 alignment grid (editor only, never sent)
   if (state.grid) {
@@ -627,9 +725,9 @@ function drawEditor() {
       c.strokeStyle = color;
       c.beginPath();
       for (let i = 1; i < 3; i++) {
-        const v = Math.round(view.margin + view.crop * i / 3) + 0.5 + off;
-        c.moveTo(v, view.margin); c.lineTo(v, view.margin + view.crop);
-        c.moveTo(view.margin, v); c.lineTo(view.margin + view.crop, v);
+        const x = Math.round(view.x + view.w * i / 3) + 0.5 + off, y = Math.round(view.y + view.h * i / 3) + 0.5 + off;
+        c.moveTo(x, view.y); c.lineTo(x, view.y + view.h);
+        c.moveTo(view.x, y); c.lineTo(view.x + view.w, y);
       }
       c.stroke();
     }
@@ -638,9 +736,9 @@ function drawEditor() {
   // frame
   c.lineWidth = Math.max(1, view.dpr);
   c.strokeStyle = "rgba(255,255,255,.85)";
-  c.strokeRect(view.margin - 0.5, view.margin - 0.5, view.crop + 1, view.crop + 1);
+  c.strokeRect(view.x - 0.5, view.y - 0.5, view.w + 1, view.h + 1);
   c.strokeStyle = "rgba(0,0,0,.35)";
-  c.strokeRect(view.margin - 1.5 * view.dpr, view.margin - 1.5 * view.dpr, view.crop + 3 * view.dpr, view.crop + 3 * view.dpr);
+  c.strokeRect(view.x - 1.5 * view.dpr, view.y - 1.5 * view.dpr, view.w + 3 * view.dpr, view.h + 3 * view.dpr);
   // HUD
   const zoom = state.t.s / fitScale("cover");
   const deg = normAngle(state.t.a) * 180 / Math.PI;
@@ -652,6 +750,7 @@ function render() {
   if (raf) return;
   raf = requestAnimationFrame(() => {
     raf = 0;
+    if (!tag) return;
     renderTag(); drawEditor(); syncSliders(); updateButtons();
   });
 }
@@ -718,7 +817,7 @@ $("grid").addEventListener("click", e => {
 function toTag(e) {
   const r = ed.getBoundingClientRect();
   const x = (e.clientX - r.left) * (ed.width / r.width), y = (e.clientY - r.top) * (ed.height / r.height);
-  return [(x - view.margin) / view.f, (y - view.margin) / view.f];
+  return [(x - view.x) / view.f, (y - view.y) / view.f];
 }
 const pts = new Map();
 let lastTap = { t: 0, x: 0, y: 0 };
@@ -838,7 +937,7 @@ $("resetAdj").addEventListener("click", () => {
 
 // ---- loading images ----
 function loadFile(f) {
-  if (!f || !f.type.startsWith("image/")) return;
+  if (!tag || !f || !f.type.startsWith("image/")) return;
   const url = URL.createObjectURL(f);
   const im = new Image();
   im.onload = () => {
@@ -860,7 +959,7 @@ window.addEventListener("paste", e => {
   if (item) loadFile(item.getAsFile());
 });
 
-new ResizeObserver(layout).observe(stage);
+new ResizeObserver(() => { if (tag) layout(); }).observe(stage);
 
 // ---- log ----
 function log(msg, cls) {
@@ -874,7 +973,6 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ---- Bluetooth ----
 const ble = { device: null, write: null, notify: null, waiters: [], phase: "idle", pct: 0, sentAt: null, error: "", flash: 0 };
-const DEFAULT_HINT = "Wake the tag and close the InkCute app before connecting.";
 
 // phase: idle | connecting | connected | sending | sent | error
 function setPhase(phase, extra = {}) {
@@ -882,6 +980,7 @@ function setPhase(phase, extra = {}) {
   renderStatus();
 }
 function renderStatus() {
+  if (!tag) return;
   const pill = $("pill"), send = $("send"), call = $("support");
   const name = ble.device?.name || "tag";
   const connected = !!ble.write;
@@ -912,16 +1011,16 @@ function renderStatus() {
   call.className = "callout" + (ble.phase === "sent" ? " ok" : ble.phase === "error" ? " err" : "");
   call.textContent = !navigator.bluetooth
     ? "This browser doesn't support Web Bluetooth. Use Chrome or Edge on macOS, Windows, Linux or Android."
-    : ble.phase === "sent" ? "Image sent. The tag redraws in a few seconds. Press Send to tag again to send another; the page reconnects on its own."
+    : ble.phase === "sent" ? "Image sent. The tag redraws in a few seconds. Press Send to tag again to send another; the page reconnects on its own if it needs to."
     : ble.phase === "error" ? `${ble.error} If the tag went to sleep, wake it and try again.`
-    : DEFAULT_HINT;
+    : `Wake the tag and close the ${tag.app} app before connecting.`;
 }
 // kept for the image code, which calls it after every render
 function updateButtons() { renderStatus(); }
 
 function onNotify(e) {
   const v = new Uint8Array(e.target.value.buffer.slice(0));
-  const r = XT.parseReply(v);
+  const r = tag.protocol.parseReply(v);
   log(`← ${hex(v)}`);
   if (!r) return;
   const i = ble.waiters.findIndex(w => w.cmd === r.cmd);
@@ -930,10 +1029,14 @@ function onNotify(e) {
 
 function waitReply(cmd, ms = 8000) {
   return new Promise((resolve, reject) => {
-    const w = { cmd, resolve };
+    const w = { cmd, resolve, reject };
     w.t = setTimeout(() => { ble.waiters.splice(ble.waiters.indexOf(w), 1); reject(new Error(`No reply to command 0x${cmd.toString(16)}.`)); }, ms);
     ble.waiters.push(w);
   });
+}
+
+function dropWaiters(error) {
+  for (const w of ble.waiters.splice(0)) { clearTimeout(w.t); w.reject(error); }
 }
 
 async function writeRaw(bytes) {
@@ -941,8 +1044,7 @@ async function writeRaw(bytes) {
   else await ble.write.writeValue(bytes);
 }
 
-async function sendCommand(cmd, params, ms) {
-  const pkt = XT.command(cmd, params);
+async function sendCommand(cmd, pkt, ms) {
   const p = waitReply(cmd, ms);
   log(`→ ${hex(pkt)}`);
   await writeRaw(pkt);
@@ -951,6 +1053,7 @@ async function sendCommand(cmd, params, ms) {
 
 function onDisconnected() {
   ble.write = ble.notify = null;
+  dropWaiters(new Error("The tag disconnected."));
   log("Disconnected");
   // keep "sent" and "error" on screen; anything else drops back to idle
   if (ble.phase === "connected" || ble.phase === "connecting") setPhase("idle");
@@ -960,9 +1063,9 @@ function onDisconnected() {
 async function openGatt(device) {
   log(`Connecting to ${device.name || device.id}…`);
   const server = await device.gatt.connect();
-  const svc = await server.getPrimaryService(XT.SERVICE);
-  ble.write = await svc.getCharacteristic(XT.WRITE);
-  ble.notify = await svc.getCharacteristic(XT.NOTIFY);
+  const svc = await server.getPrimaryService(tag.protocol.SERVICE);
+  ble.write = await svc.getCharacteristic(tag.protocol.WRITE);
+  ble.notify = await svc.getCharacteristic(tag.protocol.NOTIFY);
   ble.notify.addEventListener("characteristicvaluechanged", onNotify);
   await ble.notify.startNotifications();
   log("Ready", "ok");
@@ -973,8 +1076,8 @@ async function connect() {
   let device;
   try {
     device = await navigator.bluetooth.requestDevice({
-      filters: [{ namePrefix: "MS01" }, { manufacturerData: [{ companyIdentifier: 0x5258 }] }],
-      optionalServices: [XT.SERVICE],
+      filters: tag.filters,
+      optionalServices: [tag.protocol.SERVICE],
     });
   } catch (e) {
     if (e.name !== "NotFoundError") log(`Connect failed: ${e.message}`, "err");
@@ -996,16 +1099,80 @@ async function connect() {
   }
 }
 
-async function sendPages(pages, chunk, delay, prog) {
+function addProgress(bytes) {
+  const prog = $("progress");
+  prog.value += bytes;
+  const pct = Math.min(99, Math.floor(prog.value / prog.max * 100));
+  if (pct !== ble.pct) { ble.pct = pct; renderStatus(); }
+}
+function startProgress(bytes) { Object.assign($("progress"), { hidden: false, max: bytes, value: 0 }); }
+
+async function sendPages(pages, chunk, delay) {
   for (const p of pages) {
     for (let o = 0; o < p.length; o += chunk) {
       await writeRaw(p.subarray(o, Math.min(p.length, o + chunk)));
-      prog.value += Math.min(chunk, p.length - o);
-      const pct = Math.min(99, Math.floor(prog.value / prog.max * 100));
-      if (pct !== ble.pct) { ble.pct = pct; renderStatus(); }
+      addProgress(Math.min(chunk, p.length - o));
       if (delay) await sleep(delay);
     }
   }
+}
+
+async function sendXte(raw, chunk, delay) {
+  const xtek = XT.buildXtek(raw, W, H, true);
+  const pages = XT.pages(xtek);
+  log(`Image: ${raw.length} B → ${xtek.length} B${xtek[33] ? " (compressed)" : ""}, ${pages.length} page(s)`);
+
+  const r1 = await sendCommand(1, XT.command(1, XT.u32(xtek.length)));
+  if (r1.status !== 0xff) throw new Error(`The tag refused the upload (status 0x${r1.status.toString(16)}).`);
+
+  startProgress(pages.reduce((a, p) => a + p.length, 0));
+  let todo = pages;
+  for (let attempt = 0; attempt <= 2; attempt++) {
+    await sleep(250);  // the official app pauses ~250 ms between steps
+    await sendPages(todo, chunk, delay);
+    await sleep(250);
+    const r4 = await sendCommand(4, XT.command(4, [0]), 15000);
+    if (r4.status === 0xff) {
+      // The tag redraws only after the phone disconnects (the official app drops the link ~4 s after this reply).
+      log("Disconnecting so the tag redraws.");
+      setTimeout(() => ble.device?.gatt?.disconnect(), 1000);
+      return;
+    }
+    if (r4.status === 0x68) {
+      // bitmap of received pages, MSB first; 0 = missing
+      const missing = [];
+      for (let i = 0; i < pages.length; i++) if (!((r4.bytes[8 + (i >> 3)] >> (7 - (i & 7))) & 1)) missing.push(i);
+      if (!missing.length) throw new Error("The tag reported missing pages but listed none.");
+      log(`Tag missed page(s) ${missing.map(i => i + 1).join(", ")}; resending`);
+      todo = missing.map(i => pages[i]);
+      $("progress").max += todo.reduce((a, p) => a + p.length, 0);
+      continue;
+    }
+    throw new Error(`The tag reported a failure (status 0x${r4.status.toString(16)}).`);
+  }
+  throw new Error("Pages were still missing after 2 retries. Try a smaller packet size or a longer delay under Advanced.");
+}
+
+const WORLD_TAG_ERRORS = { 5: "The tag's battery is too low.", 6: "The tag is busy. Wait a moment and try again." };
+
+async function sendWorldTag(raw, chunk, delay) {
+  const packets = WT.dataPackets(raw, chunk);
+  log(`Image: ${raw.length} B, ${packets.length} packet(s)`);
+
+  // The tag can report a failure at any point, so listen for the result from the start.
+  let result = null;
+  const finished = waitReply(WT.RESULT, packets.length * (delay + 100) + 20000).then(r => result = r);
+  await Promise.race([sendCommand(WT.START, WT.start(raw.length, chunk)), finished]);
+
+  startProgress(raw.length);
+  for (const p of packets) {
+    await sleep(delay);
+    if (result) break;
+    await writeRaw(p);
+    addProgress(p.length - 10);
+  }
+  await finished;
+  if (result.status !== 0) throw new Error(WORLD_TAG_ERRORS[result.status] ?? `The tag reported a failure (status ${result.status}).`);
 }
 
 async function upload() {
@@ -1018,57 +1185,72 @@ async function upload() {
       catch (e) { throw new Error("Couldn't reconnect to the tag."); }
     }
     setPhase("sending", { pct: 0 });
-    const raw = XT.pack2bpp(state.codes, XT.W, XT.H);
-    const xtek = XT.buildXtek(raw, XT.W, XT.H, true);
-    const pages = XT.pages(xtek);
-    const chunk = +$("chunk").value, delay = +$("delay").value;
-    log(`Image: ${raw.length} B → ${xtek.length} B${xtek[33] ? " (compressed)" : ""}, ${pages.length} page(s)`);
-
-    const r1 = await sendCommand(1, XT.u32(xtek.length));
-    if (r1.status !== 0xff) throw new Error(`The tag refused the upload (status 0x${r1.status.toString(16)}).`);
-
-    prog.hidden = false; prog.max = pages.reduce((a, p) => a + p.length, 0); prog.value = 0;
-    let todo = pages;
-    for (let attempt = 0; attempt <= 2; attempt++) {
-      await sleep(250);  // the official app pauses ~250 ms between steps
-      await sendPages(todo, chunk, delay, prog);
-      await sleep(250);
-      const r4 = await sendCommand(4, [0], 15000);
-      if (r4.status === 0xff) {
-        // The tag redraws only after the phone disconnects (the official app drops the link ~4 s after this reply).
-        log("Upload accepted. Disconnecting so the tag redraws.", "ok");
-        prog.value = prog.max;
-        setPhase("sent", { sentAt: new Date(), flash: Date.now() + 3000 });
-        setTimeout(renderStatus, 3100);
-        await sleep(1000);
-        ble.device?.gatt?.disconnect();
-        return;
-      }
-      if (r4.status === 0x68) {
-        // bitmap of received pages, MSB first; 0 = missing
-        const missing = [];
-        for (let i = 0; i < pages.length; i++) if (!((r4.bytes[8 + (i >> 3)] >> (7 - (i & 7))) & 1)) missing.push(i);
-        if (!missing.length) throw new Error("The tag reported missing pages but listed none.");
-        log(`Tag missed page(s) ${missing.map(i => i + 1).join(", ")}; resending`);
-        todo = missing.map(i => pages[i]);
-        prog.max += todo.reduce((a, p) => a + p.length, 0);
-        continue;
-      }
-      throw new Error(`The tag reported a failure (status 0x${r4.status.toString(16)}).`);
-    }
-    throw new Error("Pages were still missing after 2 retries. Try a smaller packet size or a longer delay under Advanced.");
+    const codes = tag.upsideDown ? state.codes.toReversed() : state.codes;
+    await tag.send(pack2bpp(codes, W, H), +$("chunk").value, +$("delay").value);
+    log("Upload accepted", "ok");
+    prog.value = prog.max;
+    setPhase("sent", { sentAt: new Date(), flash: Date.now() + 3000 });
+    setTimeout(renderStatus, 3100);
   } catch (e) {
     log(`Upload failed: ${e.message}`, "err");
     setPhase("error", { error: e.message });
   } finally {
+    dropWaiters(new Error("The upload ended."));
     setTimeout(() => { prog.hidden = true; }, 1500);
   }
 }
 
 $("connect").addEventListener("click", connect);
 $("send").addEventListener("click", upload);
-renderStatus();
-render();
+
+// ---- choosing a tag ----
+$("tags").innerHTML = Object.entries(TAGS).map(([id, t]) => `
+  <a class="card tag-option" href="#${id}">
+    ${t.drawing}
+    <div>
+      <h3>${t.name}</h3>
+      <p>${t.width}×${t.height} screen. Uses the ${t.app} app and appears in Bluetooth as ${t.bluetoothName}.</p>
+    </div>
+  </a>`).join("");
+
+function setOptions(select, values, selected, unit = "") {
+  select.replaceChildren(...values.map(v => new Option(v + unit, v, v === selected, v === selected)));
+}
+
+function selectTag(next) {
+  if (ble.device) {
+    ble.device.removeEventListener("gattserverdisconnected", onDisconnected);
+    ble.device.gatt.disconnect();
+  }
+  Object.assign(ble, { device: null, write: null, notify: null, phase: "idle", flash: 0 });
+
+  tag = next;
+  $("picker").hidden = !!tag;
+  $("uploader").hidden = $("changeTag").hidden = !tag;
+  $("tagline").textContent = tag ? tag.name : "Send images to your e-ink tag over Bluetooth.";
+  if (!tag) return;
+
+  W = src.width = dith.width = tag.width;
+  H = src.height = dith.height = tag.height;
+  setOptions($("chunk"), tag.chunks, tag.chunk);
+  setOptions($("delay"), tag.delays, tag.delay, " ms");
+  layout();
+  resetFrame();
+  renderStatus();
+  render();
+}
+
+let currentHash = location.hash;
+function route() {
+  if (ble.phase === "connecting" || ble.phase === "sending") { // don't abandon an upload partway
+    history.replaceState(null, "", currentHash || "#");
+    return;
+  }
+  currentHash = location.hash;
+  selectTag(TAGS[currentHash.slice(1)] ?? null);
+}
+window.addEventListener("hashchange", route);
+route();
 </script>
 </body>
 </html>
